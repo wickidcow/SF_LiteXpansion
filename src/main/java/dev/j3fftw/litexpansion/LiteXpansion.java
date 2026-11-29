@@ -23,6 +23,7 @@ public class LiteXpansion extends JavaPlugin implements SlimefunAddon {
         saveDefaultConfig();
 
         getLogger().info("LiteXpansion Legacy starting for Minecraft 1.21.11+ / Paper 26.2.");
+        getLogger().info("✦ ⚙ Loading LiteXpansion... ✦ | Original LiteXpansion by j3fftw | Maintained by wickidcow");
 
         if (getConfig().getBoolean("options.auto-update", false)) {
             getLogger().warning("options.auto-update is ignored by LiteXpansion Legacy; update using this fork's builds.");
