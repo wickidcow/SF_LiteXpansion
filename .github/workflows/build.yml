@@ -12,11 +12,11 @@ permissions:
   contents: write
 
 env:
-  VERSION: "1.0.2"
-  SLIMEFUN_VERSION: "4.1.50"
-  SLIMEFUN_TAG: "v4.1.50"
+  VERSION: "1.0.3"
+  SLIMEFUN_VERSION: "4.1.82"
+  SLIMEFUN_TAG: "v4.1.82"
   SLIMEFUN_API_VERSION: "2025.1"
-  OUTPUT_NAME: "SF_LiteXpansion1.0.2.jar"
+  OUTPUT_NAME: "SF_LiteXpansion1.0.3.jar"
 
 jobs:
   build:
@@ -31,7 +31,7 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
-      - name: Install checksum-verified Apache Maven 3.10.0
+      - name: Install checksum-verified Apache Maven 3.10.2
         run: bash scripts/install_maven_3_10.sh
       - name: Verify canonical release identity
         shell: bash
@@ -52,13 +52,14 @@ jobs:
           URL="https://github.com/wickidcow/Slimefun-Legacy/releases/download/${SLIMEFUN_TAG}/Slimefun-Legacy${SLIMEFUN_VERSION}.jar"
           curl --fail --location --retry 3 --silent --show-error --output "$JAR" "$URL"
           test -s "$JAR"
-          mvn -B install:install-file -Dfile="$JAR" -DgroupId=com.github.SlimefunGuguProject -DartifactId=Slimefun4 -Dversion="$SLIMEFUN_API_VERSION" -Dpackaging=jar -DgeneratePom=true
+          printf '%s  %s\n' f77e4ee407881165406a1fd9a9da112dea3f79f32a499bbc4873d0fed0dd9522 "$JAR" | sha256sum --check --strict
+          mvn -B org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file -Dfile="$JAR" -DgroupId=com.github.SlimefunGuguProject -DartifactId=Slimefun4 -Dversion="$SLIMEFUN_API_VERSION" -Dpackaging=jar -DgeneratePom=true
       - name: Verify Paper 1.21.11 baseline compilation
         run: mvn -B clean verify --file pom.xml -Dpaper.version=1.21.11-R0.1-SNAPSHOT -Dmaven.compiler.release=21
       - name: Verify Paper 26.2 compilation
         run: mvn -B clean verify --file pom.xml "-Dpaper.version=[26.2.build,26.3)" -Dmaven.compiler.release=25
-      - name: Verify Paper 26.3 alpha compilation
-        run: mvn -B clean verify --file pom.xml -Dpaper.version=26.3-rc-3.build.1-alpha -Dmaven.compiler.release=25
+      - name: Verify Paper 26.3 stable compilation
+        run: mvn -B clean verify --file pom.xml -Dpaper.version=26.3.build.270-stable -Dmaven.compiler.release=25
       - name: Build universal Java 21 release JAR
         run: mvn -B clean package --file pom.xml -Dpaper.version=1.21.11-R0.1-SNAPSHOT -Dmaven.compiler.release=21
       - name: Stage and verify canonical JAR
