@@ -78,6 +78,8 @@ jobs:
           MAIN_CLASS=$(unzip -p "dist/${OUTPUT_NAME}" plugin.yml | awk '/^main:/ {print $2; exit}')
           javap -verbose -classpath "dist/${OUTPUT_NAME}" "$MAIN_CLASS" | grep -F 'major version: 65'
           sha256sum "dist/${OUTPUT_NAME}"
+      - name: Verify explicit release marker policy
+        run: python3 -m unittest discover -s scripts -p 'test_explicit_marker.py' -v
       - name: Upload canonical raw JAR artifact
         uses: actions/upload-artifact@v7
         with:
@@ -91,3 +93,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash scripts/publish_immutable_release.sh
+      - name: Publish explicitly authorized new version after successful build
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+          contains(github.event.head_commit.message, '[release-litexpansion-1.0.3]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG='v1.0.3'
+          test "$OUTPUT_NAME" = 'SF_LiteXpansion1.0.3.jar'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git log -1 --format=%B | grep -Fq '[release-litexpansion-1.0.3]'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$GITHUB_SHA"
+          JAR="dist/$OUTPUT_NAME"
+          test -s "$JAR"
+          unzip -tqq "$JAR"
+          for endpoint in "releases/tags/$TAG" "git/ref/tags/$TAG"; do
+            if gh api "repos/$GITHUB_REPOSITORY/$endpoint" >/dev/null 2>"$RUNNER_TEMP/absence.err"; then
+              echo "Refusing to reuse existing tag or release" >&2
+              exit 1
+            elif ! grep -Fq 'HTTP 404' "$RUNNER_TEMP/absence.err"; then
+              cat "$RUNNER_TEMP/absence.err" >&2
+              exit 1
+            fi
+          done
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+          gh release create "$TAG" "$JAR" --verify-tag --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'LiteXpansion 1.0.3' --notes 'LiteXpansion 1.0.3: maintained startup branding and verified Java 21 universal release. Existing gameplay and historical data preserved; see exact-source CI for compatibility evidence.'
+          mkdir -p verified-release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$OUTPUT_NAME" --dir verified-release
+          cmp "$JAR" "verified-release/$OUTPUT_NAME"
